@@ -16,3 +16,6 @@ wheels/
 .pytest_cache/
 tests/.coverage
 tests/htmlcov/
+
+datas/
+/.env

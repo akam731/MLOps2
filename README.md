@@ -15,6 +15,20 @@ Ce dépôt expose une API FastAPI minimale avec `GET /health` et fournit une cla
 - Python 3.14 (version sélectionnée par `.python-version`)
 - [uv](https://docs.astral.sh/uv/)
 
+## Téléchargement des données
+
+Les fichiers de données sont trop volumineux pour être inclus dans ce dépôt.
+
+Ils peuvent être téléchargés depuis le lien suivant :
+
+[Télécharger le jeu de données](https://s3-eu-west-1.amazonaws.com/static.oc-static.com/prod/courses/files/Parcours_data_scientist/Projet+-+Impl%C3%A9menter+un+mod%C3%A8le+de+scoring/Projet+Mise+en+prod+-+home-credit-default-risk.zip)
+
+Après téléchargement, décompressez l'archive et placez les fichiers CSV dans le dossier suivant :
+
+```text
+datas/
+```
+
 ## Installer les dépendances
 
 Depuis la racine du dépôt :
@@ -36,6 +50,8 @@ La route de santé est disponible sur `http://127.0.0.1:8000/health` et renvoie 
 ```shell
 uv run pytest
 ```
+
+La commande échoue automatiquement si la couverture totale est inférieure à 90 %.
 
 Le rapport est disponible dans `tests/htmlcov/index.html` après l'exécution des tests.
 

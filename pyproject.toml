@@ -9,6 +9,7 @@ dependencies = [
     "joblib>=1.4",
     "lightgbm>=4.5",
     "pandas>=2.2",
+    "pydantic>=2.10",
     "scikit-learn>=1.6",
     "uvicorn[standard]>=0.34",
 ]
@@ -23,7 +24,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-ra --cov --cov-report=term-missing --cov-report=html:tests/htmlcov"
+addopts = "-ra --cov --cov-report=term-missing --cov-report=html:tests/htmlcov --cov-fail-under=90"
 
 [tool.coverage.run]
 source = ["."]

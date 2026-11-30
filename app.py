@@ -1,4 +1,4 @@
-"""FastAPI application for the MLOps project."""
+"""Application FastAPI du projet MLOps."""
 
 from fastapi import FastAPI
 
@@ -6,11 +6,11 @@ app = FastAPI(title="MLOps 2 API")
 
 
 def health_check() -> dict[str, str]:
-    """Return the API health status."""
+    """Retourne l'état de santé de l'API."""
     return {"status": "ok"}
 
 
 @app.get("/health")
 def get_health() -> dict[str, str]:
-    """Expose the health status over HTTP."""
+    """Expose l'état de santé de l'API par HTTP."""
     return health_check()
