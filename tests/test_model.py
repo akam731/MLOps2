@@ -237,6 +237,24 @@ def test_model_reuses_loaded_objects(loaded_model: Model) -> None:
     assert loaded_model.preprocessing is loaded_model.preprocessing
 
 
+def test_model_loads_joblib_only_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Vérifie que deux accès ne chargent le fichier qu'une seule fois."""
+    estimator = SimpleNamespace()
+    calls: list[Path] = []
+
+    def fake_load(path: Path) -> SimpleNamespace:
+        """Compte les chargements du modèle."""
+        calls.append(path)
+        return estimator
+
+    monkeypatch.setattr("model.model.joblib.load", fake_load)
+    model = Model("model/fake.joblib")
+
+    assert model.estimator is estimator
+    assert model.estimator is estimator
+    assert calls == [Path("model/fake.joblib")]
+
+
 @pytest.mark.parametrize(
     ("columns", "message"),
     [

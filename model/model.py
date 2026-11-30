@@ -1,6 +1,7 @@
 """Charge le modèle de scoring et prédit à partir de données agrégées."""
 
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import joblib
@@ -17,13 +18,15 @@ class Model:
         self.model_path = Path(model_path)
         self._estimator: Any | None = None
         self._preprocessing: Preprocessing | None = None
+        self._estimator_lock = Lock()
 
     @property
     def estimator(self) -> Any:
         """Charge le modèle au premier appel sans ralentir le démarrage de l'API."""
-        if self._estimator is None:
-            self._estimator = joblib.load(self.model_path)
-        return self._estimator
+        with self._estimator_lock:
+            if self._estimator is None:
+                self._estimator = joblib.load(self.model_path)
+            return self._estimator
 
     @property
     def feature_names(self) -> list[str]:

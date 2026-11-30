@@ -324,6 +324,7 @@ dependencies = [
     { name = "lightgbm" },
     { name = "pandas" },
     { name = "pydantic" },
+    { name = "python-dotenv" },
     { name = "scikit-learn" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -342,6 +343,7 @@ requires-dist = [
     { name = "lightgbm", specifier = ">=4.5" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "pydantic", specifier = ">=2.10" },
+    { name = "python-dotenv", specifier = ">=1.0" },
     { name = "scikit-learn", specifier = ">=1.6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34" },
 ]

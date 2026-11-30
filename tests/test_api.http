@@ -1,0 +1,48 @@
+@baseUrl = http://127.0.0.1:8000
+@apiKey = REMPLACER_PAR_INTERNAL_API_KEY
+
+### Vérifier la santé de l'API
+GET {{baseUrl}}/health
+Accept: application/json
+
+### Prédire un seul client agrégé
+# Source : app_aggregated.csv, ligne SK_ID_CURR = 102592.
+# La normalisation documentée se trouve dans fixtures/README.md.
+POST {{baseUrl}}/ask
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+< ./fixtures/aggregated_record.json
+
+### Refuser une prédiction sans clé API
+POST {{baseUrl}}/ask
+Content-Type: application/json
+
+{
+  "SK_ID_CURR": 100001
+}
+
+### Refuser une valeur obligatoire manquante
+POST {{baseUrl}}/ask
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+{
+  "SK_ID_CURR": 100001
+}
+
+### Prédire une liste de clients agrégés
+# Sources : app_aggregated.csv, lignes SK_ID_CURR = 102592 et 109064.
+# La normalisation documentée se trouve dans fixtures/README.md.
+POST {{baseUrl}}/ask/batch
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+< ./fixtures/aggregated_batch.json
+
+### Refuser un batch vide
+POST {{baseUrl}}/ask/batch
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+[]
