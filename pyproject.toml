@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "gradio>=6.0,<7",
     "httpx>=0.28",
     "pytest>=8.3",
     "pytest-cov>=6.0",

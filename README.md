@@ -2,6 +2,8 @@
 
 Ce dépôt expose une API FastAPI avec une route de santé et deux routes de prédiction. Le modèle est chargé à la première prédiction, puis la même instance reste en mémoire pour les requêtes suivantes du processus.
 
+Une interface Gradio autonome est également disponible pour tester localement le modèle sans appeler FastAPI et sans utiliser de clé API.
+
 ## Roadmap
 
 - [ ] Étape 1 : Mettez en place le contrôle de version et le dépôt.
@@ -74,6 +76,16 @@ Le rapport est disponible dans `tests/htmlcov/index.html` après l'exécution de
 ```shell
 start .\tests\htmlcov\index.html
 ```
+
+## Lancer l'interface Gradio locale
+
+Gradio utilise directement le même modèle et le même prétraitement que FastAPI. Il accepte un objet JSON ou un fichier JSON/CSV pour une prédiction simple, ainsi qu'une liste JSON ou un fichier JSON/CSV pour un batch.
+
+```shell
+uv run python gradio_app.py
+```
+
+L'interface est ensuite disponible sur `http://127.0.0.1:7860`. Elle fonctionne indépendamment de FastAPI et ne nécessite pas `INTERNAL_API_KEY`.
 
 ## Lancer l'API après les tests
 
