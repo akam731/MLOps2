@@ -4,10 +4,26 @@ Ce dépôt expose une API FastAPI avec une route de santé et deux routes de pr�
 
 Une interface Gradio autonome est également disponible pour tester localement le modèle sans appeler FastAPI et sans utiliser de clé API.
 
+
+## API de démo (Render)
+
+Instance publique pour tester l’API sans installation locale.
+
+| Élément | Valeur |
+| --- | --- |
+| Base URL | https://mlops2-k3fx.onrender.com |
+| Documentation | https://mlops2-k3fx.onrender.com/docs |
+| Clé API de démo | `demo-mlops2-2026` |
+
+Pour `/ask` et `/ask/batch`, envoyez la clé dans l’en-tête HTTP `X-API-Key` (valeur ci-dessus).
+
+> **Démo live sur [Render](https://render.com)**  
+> L’hébergement gratuit met le service en veille après une période d’inactivité. Au premier accès, le réveil peut prendre une à deux minutes.
+
 ## Roadmap
 
-- [ ] Étape 1 : Mettez en place le contrôle de version et le dépôt.
-- [ ] Étape 2 : Déployez le modèle via une API et automatisez avec CI/CD.
+- [X] Étape 1 : Mettez en place le contrôle de version et le dépôt.
+- [X] Étape 2 : Déployez le modèle via une API et automatisez avec CI/CD.
 - [ ] Étape 3 : Implémentez le stockage et l'analyse des données de production.
 - [ ] Étape 4 : Analysez et optimisez les performances du modèle.
 - [ ] Étape 5 : Réalisez la documentation.
@@ -17,20 +33,6 @@ Une interface Gradio autonome est également disponible pour tester localement l
 - Python 3.14 (version sélectionnée par `.python-version`)
 - [uv](https://docs.astral.sh/uv/)
 
-## Téléchargement des données
-
-Les fichiers de données sont trop volumineux pour être inclus dans ce dépôt.
-
-Ils peuvent être téléchargés depuis le lien suivant :
-
-[Télécharger le jeu de données](https://s3-eu-west-1.amazonaws.com/static.oc-static.com/prod/courses/files/Parcours_data_scientist/Projet+-+Impl%C3%A9menter+un+mod%C3%A8le+de+scoring/Projet+Mise+en+prod+-+home-credit-default-risk.zip)
-
-Après téléchargement, décompressez l'archive et placez les fichiers CSV dans le dossier suivant :
-
-```text
-datas/
-```
-
 ## Installer les dépendances
 
 Depuis la racine du dépôt :
@@ -39,13 +41,12 @@ Depuis la racine du dépôt :
 uv sync
 ```
 
+## Variable d'environement
+
+Créé le fichier `.env` à la racine du projet.
+Copier le fichier `.env.exemple` est donner une valeur au champs : `INTERNAL_API_KEY`
+
 ## Lancer l’API
-
-Définissez d'abord la clé interne utilisée par les routes de prédiction :
-
-```powershell
-$env:INTERNAL_API_KEY = "votre-cle-secrete"
-```
 
 ```shell
 uv run uvicorn app:app --reload
@@ -87,8 +88,22 @@ uv run python gradio_app.py
 
 L'interface est ensuite disponible sur `http://127.0.0.1:7860`. Elle fonctionne indépendamment de FastAPI et ne nécessite pas `INTERNAL_API_KEY`.
 
-## Lancer l'API après les tests
+## Conteneur Docker
+
+L'image Docker embarque uniquement l'API FastAPI, le code du modèle (`model/`, y compris `model.joblib`) et les dépendances de production.
+
+### Construire l'image
+
+Depuis la racine du dépôt :
 
 ```shell
-uv run uvicorn app:app --reload
+docker build -t mlops2-api .
 ```
+
+### Lancer le conteneur
+
+```shell
+docker run --rm -p 8000:8000 --env-file .env mlops2-api
+```
+
+L'API écoute sur le port **8000** du conteneur, exposé sur `http://localhost:8000`.

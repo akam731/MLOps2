@@ -1,0 +1,17 @@
+.venv
+.git
+.github
+.idea
+.pytest_cache
+__pycache__
+**/__pycache__
+*.py[oc]
+tests
+datas
+.env
+.env.exemple
+*.egg-info
+dist
+build
+wheels
+gradio_app.py
