@@ -70,12 +70,12 @@ def test_ask_batch_calls_model_only_once(
 ) -> None:
     calls: list[Any] = []
 
-    def fake_predict(records: Any) -> list[int]:
+    def fake_predict(records: Any) -> tuple[list[int], list[float]]:
         """Simule une seule prédiction groupée."""
         calls.append(records)
-        return [0, 1]
+        return [0, 1], [0.2, 0.8]
 
-    monkeypatch.setattr(app_module.scoring_model, "predict", fake_predict)
+    monkeypatch.setattr(app_module.scoring_model, "predict_with_scores", fake_predict)
     record = _valid_aggregated_record()
 
     response = client.post(

@@ -21,6 +21,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Récupère le code de l'api
 COPY app.py ./
 COPY model/ ./model/
+COPY monitoring/ ./monitoring/
+COPY sql/ ./sql/
 
 # Finalise l'environnement virtuel après ajout des fichiers applicatifs.
 RUN uv sync --frozen --no-dev

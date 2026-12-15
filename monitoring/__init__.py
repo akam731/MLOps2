@@ -1,0 +1,1 @@
+"""Collecte et analyse des données de production."""

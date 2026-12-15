@@ -44,7 +44,7 @@ uv sync
 ## Variable d'environement
 
 Créé le fichier `.env` à la racine du projet.
-Copier le fichier `.env.exemple` est donner une valeur au champs : `INTERNAL_API_KEY`
+Copier le fichier `.env.exemple` et renseigner `INTERNAL_API_KEY` et `DATABASE_URL` (URL PostgreSQL « Session pooler » de Supabase, port 5432). Le fichier `.env` est ignoré par Git. Sur Render, ajouter séparément ces deux variables dans **Environment** : le fichier local n'est pas envoyé au service.
 
 ## Lancer l’API
 
@@ -90,7 +90,7 @@ L'interface est ensuite disponible sur `http://127.0.0.1:7860`. Elle fonctionne 
 
 ## Conteneur Docker
 
-L'image Docker embarque uniquement l'API FastAPI, le code du modèle (`model/`, y compris `model.joblib`) et les dépendances de production.
+L'image Docker embarque l'API FastAPI, le code du modèle (`model/`, y compris `model.joblib`), la collecte PostgreSQL (`monitoring/`), les requêtes SQL (`sql/`) et les dépendances de production. Les outils d'analyse restent locaux.
 
 ### Construire l'image
 
@@ -107,3 +107,26 @@ docker run --rm -p 8000:8000 --env-file .env mlops2-api
 ```
 
 L'API écoute sur le port **8000** du conteneur, exposé sur `http://localhost:8000`.
+
+## Stockage des appels et des prédictions
+
+L'API enregistre uniquement les appels `POST /ask` et `POST /ask/batch` dans PostgreSQL lorsque `DATABASE_URL` est configurée, y compris leurs erreurs. Les routes `/health` et `/docs` ne sont pas enregistrées. Le script d'initialisation exécute `sql/schema.sql` pour créer les tables sans effacer les lignes existantes :
+
+```shell
+uv run python -m scripts.init_db
+```
+
+| Table | Contenu |
+| --- | --- |
+| `api_requests` | Une ligne par appel aux routes de prédiction : date UTC, route, statut HTTP, durée de traitement, durée d'inférence, motif d'erreur générique, version de l'artefact du modèle et nombre de prédictions. |
+| `predictions` | Une ligne par client prédit, reliée à l'appel : variables validées envoyées à l'API, classe `0/1`, probabilité de la classe `1` et position dans l'appel. |
+
+## Analyser le monitoring et le data drift
+
+Placer le jeu de référence du projet MLOps précédent dans `data/base_data.csv`. Il doit contenir un échantillon représentatif avec les mêmes variables agrégées que les entrées de l'API.
+
+```shell
+uv run python -m scripts.analyze_drift --reference data/base_data.csv --days 7
+```
+
+Le script génère `reports/monitoring.json` automatiquement

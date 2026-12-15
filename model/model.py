@@ -47,3 +47,12 @@ class Model:
         """Valide et prétraite les données agrégées avant la prédiction."""
         features = self.preprocessing.transform(aggregated_features)
         return self.estimator.predict(features)
+
+    def predict_with_scores(self, aggregated_features: Any) -> tuple[Any, Any]:
+        """Retourne les classes et les probabilités de la classe positive."""
+        features = self.preprocessing.transform(aggregated_features)
+        estimator = self.estimator
+        probabilities = estimator.predict_proba(features)
+        positive_index = list(estimator.classes_).index(1)
+        classes = estimator.classes_[probabilities.argmax(axis=1)]
+        return classes, probabilities[:, positive_index]
