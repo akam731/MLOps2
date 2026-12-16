@@ -1,4 +1,4 @@
-"""Analyse les appels stockés et compare les entrées à data/base_data.csv."""
+"""Analyse les appels stockés et compare leurs variables à la référence."""
 
 import argparse
 import json
@@ -11,6 +11,7 @@ import psycopg
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
 
+from model.model import Model
 from monitoring.analysis import alert_status, drift_metrics, operational_metrics
 
 SQL_DIR = Path(__file__).resolve().parents[1] / "sql"
@@ -19,19 +20,20 @@ SELECT_PREDICTIONS_SQL = (SQL_DIR / "select_predictions.sql").read_text(encoding
 
 
 def load_production(url: str, days: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Lit les appels de prédiction récents et leurs entrées validées."""
+    """Lit chaque sortie et prétraite son entrée comme lors de l'inférence."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
     with psycopg.connect(url, connect_timeout=10, sslmode="require", row_factory=dict_row) as connection:
         requests = connection.execute(SELECT_REQUESTS_SQL, (since,)).fetchall()
         predictions = connection.execute(SELECT_PREDICTIONS_SQL, (since,)).fetchall()
-    input_rows = [row["inputs"] for row in predictions]
-    return pd.DataFrame(requests), pd.DataFrame(predictions), pd.DataFrame(input_rows)
+    input_rows = [row["datas"] for row in predictions]
+    current = Model().preprocessing.transform(input_rows) if input_rows else pd.DataFrame()
+    return pd.DataFrame(requests), pd.DataFrame(predictions), current
 
 
 def main(argv: list[str] | None = None) -> None:
     """Génère les métriques JSON et, si possible, le rapport Evidently."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reference", type=Path, default=Path("data/base_data.csv"))
+    parser.add_argument("--reference", type=Path, default=Path("data/reference_data.csv"))
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--min-samples", type=int, default=30)
     parser.add_argument("--output", type=Path, default=Path("reports/monitoring_drift.html"), help="Rapport HTML Evidently")
@@ -58,6 +60,10 @@ def main(argv: list[str] | None = None) -> None:
             f"Lecture de PostgreSQL impossible ({type(error).__name__}). "
             "Vérifiez DATABASE_URL et l'initialisation des tables."
         ) from None
+    if not current.empty:
+        if set(reference.columns) != set(current.columns):
+            parser.error("La référence doit contenir les mêmes variables prétraitées que le modèle.")
+        reference = reference[current.columns]
     metrics = operational_metrics(requests, predictions)
     drift_path = args.output
     drift = drift_metrics(

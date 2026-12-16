@@ -11,7 +11,7 @@ import gradio_app
 
 
 def test_load_fixture_text_returns_real_aggregate_client() -> None:
-    record = json.loads(gradio_app.load_fixture_text("aggregated_record.json"))
+    record = json.loads(gradio_app.load_fixture_text("unique.json"))
 
     assert record["SK_ID_CURR"] == 102592
 
@@ -84,7 +84,7 @@ def test_read_input_rejects_missing_input_and_extension(tmp_path: Path) -> None:
 
 
 def test_gradio_predicts_with_real_model() -> None:
-    record = gradio_app.load_fixture_text("aggregated_record.json")
+    record = gradio_app.load_fixture_text("unique.json")
 
     status, result = gradio_app.predict_single(record)
 
@@ -103,7 +103,7 @@ def test_predict_single_uses_model_once(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(
         gradio_app, "scoring_model", SimpleNamespace(predict=fake_predict)
     )
-    record = gradio_app.load_fixture_text("aggregated_record.json")
+    record = gradio_app.load_fixture_text("unique.json")
 
     status, result = gradio_app.predict_single(record)
 
@@ -122,7 +122,7 @@ def test_predict_batch_uses_one_grouped_call(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(
         gradio_app, "scoring_model", SimpleNamespace(predict=fake_predict)
     )
-    records = gradio_app.load_fixture_text("aggregated_batch.json")
+    records = gradio_app.load_fixture_text("batch.json")
 
     status, result = gradio_app.predict_batch(records)
 
@@ -138,8 +138,8 @@ def test_predictions_return_readable_errors(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(
         gradio_app, "scoring_model", SimpleNamespace(predict=fake_predict)
     )
-    record = gradio_app.load_fixture_text("aggregated_record.json")
-    records = gradio_app.load_fixture_text("aggregated_batch.json")
+    record = gradio_app.load_fixture_text("unique.json")
+    records = gradio_app.load_fixture_text("batch.json")
 
     single_status, single_result = gradio_app.predict_single(record)
     batch_status, batch_result = gradio_app.predict_batch(records)

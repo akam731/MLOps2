@@ -11,8 +11,11 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 _SQL_DIR = Path(__file__).resolve().parents[1] / "sql"
-_INSERT_REQUEST_SQL = (_SQL_DIR / "insert_request.sql").read_text(encoding="utf-8")
-_INSERT_PREDICTION_SQL = (_SQL_DIR / "insert_prediction.sql").read_text(encoding="utf-8")
+_INSERT_LOG_SQL = (_SQL_DIR / "insert_log.sql").read_text(encoding="utf-8")
+_LOCK_INPUT_SQL = (_SQL_DIR / "lock_input.sql").read_text(encoding="utf-8")
+_SELECT_INPUT_SQL = (_SQL_DIR / "select_input.sql").read_text(encoding="utf-8")
+_INSERT_INPUT_SQL = (_SQL_DIR / "insert_input.sql").read_text(encoding="utf-8")
+_INSERT_OUTPUT_SQL = (_SQL_DIR / "insert_output.sql").read_text(encoding="utf-8")
 
 
 @dataclass(frozen=True)
@@ -20,7 +23,7 @@ class PredictionEvent:
     """Associe les variables d'un client à la sortie du modèle."""
 
     position: int
-    inputs: dict[str, Any]
+    datas: dict[str, Any]
     predicted_class: int
     score: float | None = None
 
@@ -43,14 +46,14 @@ class RequestEvent:
 
 
 def save_event(event: RequestEvent) -> bool:
-    """Écrit l'appel et ses prédictions dans une transaction atomique."""
+    """Écrit un log, réutilise les entrées identiques et garde chaque sortie."""
 
     url = os.getenv("DATABASE_URL")
     if not url:
         return False
     with psycopg.connect(url, connect_timeout=5, sslmode="require") as connection:
         connection.execute(
-            _INSERT_REQUEST_SQL,
+            _INSERT_LOG_SQL,
             (
                 event.id,
                 event.created_at,
@@ -65,13 +68,23 @@ def save_event(event: RequestEvent) -> bool:
                 len(event.predictions),
             ),
         )
+        if event.predictions:
+            # Sérialise la recherche et l'insertion pour éviter deux entrées identiques.
+            connection.execute(_LOCK_INPUT_SQL)
         for prediction in event.predictions:
+            datas = Jsonb(prediction.datas)
+            existing = connection.execute(_SELECT_INPUT_SQL, (datas,)).fetchone()
+            input_id = (
+                existing[0]
+                if existing is not None
+                else connection.execute(_INSERT_INPUT_SQL, (datas,)).fetchone()[0]
+            )
             connection.execute(
-                _INSERT_PREDICTION_SQL,
+                _INSERT_OUTPUT_SQL,
                 (
                     event.id,
+                    input_id,
                     prediction.position,
-                    Jsonb(prediction.inputs),
                     prediction.predicted_class,
                     prediction.score,
                 ),

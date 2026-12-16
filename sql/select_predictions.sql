@@ -1,4 +1,6 @@
-SELECT p.request_id, p.position, p.inputs, p.predicted_class, p.score
-FROM predictions p JOIN api_requests r ON r.id = p.request_id
-WHERE r.created_at >= %s AND r.endpoint IN ('/ask', '/ask/batch')
-ORDER BY r.created_at, p.position;
+SELECT o.log_id, o.position, i.datas, o.predicted_class, o.score
+FROM public."output" o
+JOIN public."input" i ON i.id = o.input_id
+JOIN public."log" l ON l.id = o.log_id
+WHERE l.created_at >= %s AND l.endpoint IN ('/ask', '/ask/batch')
+ORDER BY l.created_at, o.position;

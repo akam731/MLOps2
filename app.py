@@ -154,7 +154,7 @@ def _record_predictions(
     request.state.predictions = [
         PredictionEvent(
             position=index,
-            inputs=record.model_dump(mode="json", exclude={"SK_ID_CURR", "TARGET"}),
+            datas=record.model_dump(mode="json", exclude_unset=True),
             predicted_class=int(classes[index]),
             score=float(scores[index]),
         )

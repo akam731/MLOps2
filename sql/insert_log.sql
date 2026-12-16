@@ -1,4 +1,4 @@
-INSERT INTO api_requests (
+INSERT INTO public."log" (
     id, created_at, method, endpoint, http_status,
     duration_ms, inference_ms, error_code, error_message,
     model_version, prediction_count

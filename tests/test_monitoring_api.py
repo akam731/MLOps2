@@ -27,7 +27,7 @@ def events(monkeypatch: pytest.MonkeyPatch) -> list[RequestEvent]:
 
 
 def _record() -> dict[str, Any]:
-    return json.loads((FIXTURES / "aggregated_record.json").read_text(encoding="utf-8"))
+    return json.loads((FIXTURES / "unique.json").read_text(encoding="utf-8"))
 
 
 def test_other_routes_are_not_stored(events: list[RequestEvent]) -> None:
@@ -56,13 +56,13 @@ def test_success_stores_validated_inputs_and_score(events: list[RequestEvent]) -
     prediction = event.predictions[0]
     assert prediction.predicted_class == response.json()["prediction"]
     assert 0 <= prediction.score <= 1
-    assert prediction.inputs["AMT_CREDIT"] == _record()["AMT_CREDIT"]
-    assert "SK_ID_CURR" not in prediction.inputs
-    assert "TARGET" not in prediction.inputs
+    assert prediction.datas["AMT_CREDIT"] == _record()["AMT_CREDIT"]
+    assert prediction.datas["SK_ID_CURR"] == _record()["SK_ID_CURR"]
+    assert "TARGET" not in prediction.datas
 
 
 def test_batch_keeps_one_request_and_two_predictions(events: list[RequestEvent]) -> None:
-    rows = json.loads((FIXTURES / "aggregated_batch.json").read_text(encoding="utf-8"))
+    rows = json.loads((FIXTURES / "batch.json").read_text(encoding="utf-8"))
     response = TestClient(app_module.app).post(
         "/ask/batch", headers={"X-API-Key": "test-secret"}, json=rows
     )

@@ -12,7 +12,7 @@ POST {{baseUrl}}/ask
 Content-Type: application/json
 X-API-Key: {{apiKey}}
 
-< ./fixtures/aggregated_record.json
+< ./fixtures/unique.json
 
 ### Refuser une prédiction sans clé API
 POST {{baseUrl}}/ask
@@ -38,7 +38,14 @@ POST {{baseUrl}}/ask/batch
 Content-Type: application/json
 X-API-Key: {{apiKey}}
 
-< ./fixtures/aggregated_batch.json
+< ./fixtures/batch.json
+
+### Prédire 15 clients issus de la référence (10 prédictions 1, puis 5 prédictions 0)
+POST {{baseUrl}}/ask/batch
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+< ./fixtures/batch_2.json
 
 ### Refuser un batch vide
 POST {{baseUrl}}/ask/batch

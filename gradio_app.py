@@ -146,7 +146,7 @@ def create_interface() -> Any:
                 )
 
                 single_fixture.click(
-                    fn=lambda: load_fixture_text("aggregated_record.json"),
+                    fn=lambda: load_fixture_text("unique.json"),
                     outputs=single_json,
                 )
                 single_predict.click(
@@ -178,7 +178,7 @@ def create_interface() -> Any:
                 gr.ClearButton([batch_json, batch_file, batch_status, batch_result])
 
                 batch_fixture.click(
-                    fn=lambda: load_fixture_text("aggregated_batch.json"),
+                    fn=lambda: load_fixture_text("batch.json"),
                     outputs=batch_json,
                 )
                 batch_predict.click(

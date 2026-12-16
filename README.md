@@ -60,7 +60,7 @@ Les routes disponibles sont :
 
 Les deux routes de prédiction attendent la clé dans l'en-tête HTTP `X-API-Key`. Elles refusent les champs manquants, les valeurs nulles, `NaN`, les valeurs infinies et les types incorrects avec une réponse HTTP `422`.
 
-Le fichier `tests/test_api.http` contient des requêtes prêtes à lancer avec les vraies données agrégées documentées dans `tests/fixtures`. Remplacez sa variable `apiKey` par la valeur de `INTERNAL_API_KEY`.
+Le fichier `tests/test_api.http` contient des requêtes prêtes à lancer avec `tests/fixtures/unique.json`, `batch.json` et `batch_2.json` (15 lignes, dont 10 prédictions `1` et 5 prédictions `0`). Leur provenance est documentée dans `tests/fixtures/README.md`. Remplacez sa variable `apiKey` par la valeur de `INTERNAL_API_KEY`.
 
 ## Lancer les tests
 
@@ -110,7 +110,7 @@ L'API écoute sur le port **8000** du conteneur, exposé sur `http://localhost:8
 
 ## Stockage des appels et des prédictions
 
-L'API enregistre uniquement les appels `POST /ask` et `POST /ask/batch` dans PostgreSQL lorsque `DATABASE_URL` est configurée, y compris leurs erreurs. Les routes `/health` et `/docs` ne sont pas enregistrées. Le script d'initialisation exécute `sql/schema.sql` pour créer les tables sans effacer les lignes existantes :
+L'API enregistre uniquement les appels `POST /ask` et `POST /ask/batch` dans PostgreSQL lorsque `DATABASE_URL` est configurée, y compris leurs erreurs. Les routes `/health` et `/docs` ne sont pas enregistrées. Le script d'initialisation crée les trois tables sans effacer les lignes existantes :
 
 ```shell
 uv run python -m scripts.init_db
@@ -118,15 +118,18 @@ uv run python -m scripts.init_db
 
 | Table | Contenu |
 | --- | --- |
-| `api_requests` | Une ligne par appel aux routes de prédiction : date UTC, route, statut HTTP, durée de traitement, durée d'inférence, motif d'erreur générique, version de l'artefact du modèle et nombre de prédictions. |
-| `predictions` | Une ligne par client prédit, reliée à l'appel : variables validées envoyées à l'API, classe `0/1`, probabilité de la classe `1` et position dans l'appel. |
+| `input` | Une ligne par JSON d'entrée validé distinct, dans `datas` (`JSONB`). Le même JSON est réutilisé lors des appels suivants. |
+| `output` | Une ligne par client prédit à chaque appel, reliée à `input` et à `log` : classe `0/1`, probabilité de la classe `1` et position dans le batch. |
+| `log` | Une ligne par appel : date UTC, route, statut HTTP, durées, motif d'erreur générique, version du modèle et nombre de prédictions. |
 
 ## Analyser le monitoring et le data drift
 
-Placer le jeu de référence du projet MLOps précédent dans `data/base_data.csv`. Il doit contenir un échantillon représentatif avec les mêmes variables agrégées que les entrées de l'API.
-
 ```shell
-uv run python -m scripts.analyze_drift --reference data/base_data.csv --days 7
+uv run python -m scripts.analyze_drift --reference data/reference_data.csv --days 7
 ```
 
-Le script génère `reports/monitoring.json` automatiquement
+La commande génère `reports/monitoring_drift.html`, on peux le consulter avec cette commande : 
+
+```shell
+start reports/monitoring_drift.html
+```

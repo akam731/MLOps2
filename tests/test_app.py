@@ -19,7 +19,7 @@ def _read_json_fixture(filename: str) -> Any:
 
 def _valid_aggregated_record() -> dict[str, Any]:
     """Retourne une copie de la vraie ligne agrégée utilisée par les tests."""
-    return _read_json_fixture("aggregated_record.json")
+    return _read_json_fixture("unique.json")
 
 
 @pytest.fixture()
@@ -44,7 +44,7 @@ def test_ask_returns_one_prediction(api_key: dict[str, str]) -> None:
     response = client.post(
         "/ask",
         headers=api_key,
-        json=_read_json_fixture("aggregated_record.json"),
+        json=_read_json_fixture("unique.json"),
     )
 
     assert response.status_code == 200
@@ -57,12 +57,25 @@ def test_ask_batch_returns_one_prediction_per_client(
     response = client.post(
         "/ask/batch",
         headers=api_key,
-        json=_read_json_fixture("aggregated_batch.json"),
+        json=_read_json_fixture("batch.json"),
     )
 
     assert response.status_code == 200
     assert len(response.json()["predictions"]) == 2
     assert set(response.json()["predictions"]) <= {0, 1}
+
+
+def test_batch_2_has_ten_positive_and_five_negative_predictions(
+    api_key: dict[str, str],
+) -> None:
+    response = client.post(
+        "/ask/batch",
+        headers=api_key,
+        json=_read_json_fixture("batch_2.json"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["predictions"] == [1] * 10 + [0] * 5
 
 
 def test_ask_batch_calls_model_only_once(

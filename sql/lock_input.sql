@@ -1,0 +1,1 @@
+LOCK TABLE public."input" IN SHARE ROW EXCLUSIVE MODE;
