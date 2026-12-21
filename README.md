@@ -24,7 +24,7 @@ Pour `/ask` et `/ask/batch`, envoyez la clé dans l’en-tête HTTP `X-API-Key` 
 
 - [X] Étape 1 : Mettez en place le contrôle de version et le dépôt.
 - [X] Étape 2 : Déployez le modèle via une API et automatisez avec CI/CD.
-- [ ] Étape 3 : Implémentez le stockage et l'analyse des données de production.
+- [X] Étape 3 : Implémentez le stockage et l'analyse des données de production.
 - [ ] Étape 4 : Analysez et optimisez les performances du modèle.
 - [ ] Étape 5 : Réalisez la documentation.
 
@@ -116,11 +116,17 @@ L'API enregistre uniquement les appels `POST /ask` et `POST /ask/batch` dans Pos
 uv run python -m scripts.init_db
 ```
 
+### Schéma de la base de données
+
+La base utilise trois tables reliées : `input` conserve les données uniques envoyées à l'API, `log` décrit chaque requête et son temps d'exécution, et `output` enregistre chaque classe prédite avec son score.
+
+![Schéma des tables input, output et log](doc/schema_bdd.png)
+
 | Table | Contenu |
 | --- | --- |
-| `input` | Une ligne par JSON d'entrée validé distinct, dans `datas` (`JSONB`). Le même JSON est réutilisé lors des appels suivants. |
-| `output` | Une ligne par client prédit à chaque appel, reliée à `input` et à `log` : classe `0/1`, probabilité de la classe `1` et position dans le batch. |
-| `log` | Une ligne par appel : date UTC, route, statut HTTP, durées, motif d'erreur générique, version du modèle et nombre de prédictions. |
+| `input` | Une ligne par JSON d'entrée validé distinct, dans `datas` (`JSONB`) |
+| `output` | Une ligne par prédictionl, reliée à `input` et à `log`. |
+| `log` | Une ligne par appel à l'api |
 
 ## Analyser le monitoring et le data drift
 
