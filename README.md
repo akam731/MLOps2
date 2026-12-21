@@ -25,7 +25,7 @@ Pour `/ask` et `/ask/batch`, envoyez la clé dans l’en-tête HTTP `X-API-Key` 
 - [X] Étape 1 : Mettez en place le contrôle de version et le dépôt.
 - [X] Étape 2 : Déployez le modèle via une API et automatisez avec CI/CD.
 - [X] Étape 3 : Implémentez le stockage et l'analyse des données de production.
-- [ ] Étape 4 : Analysez et optimisez les performances du modèle.
+- [X] Étape 4 : Analysez et optimisez les performances du modèle.
 - [ ] Étape 5 : Réalisez la documentation.
 
 ## Prérequis
