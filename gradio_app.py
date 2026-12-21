@@ -119,7 +119,7 @@ def create_interface() -> Any:
 
     with gr.Blocks(title="Test local du modèle de scoring") as demo:
         gr.Markdown(
-            "# Modèle de scoring — interface locale\n"
+            "# Modèle de scoring - interface locale\n"
             "Cette interface utilise directement le modèle et son prétraitement, "
             "sans appeler FastAPI."
         )

@@ -1,4 +1,4 @@
-# API de scoring — MLOps 2
+# API de scoring - MLOps 2
 
 Ce dépôt expose une API FastAPI avec une route de santé et deux routes de prédiction. Le modèle est chargé à la première prédiction, puis la même instance reste en mémoire pour les requêtes suivantes du processus.
 
@@ -26,7 +26,7 @@ Pour `/ask` et `/ask/batch`, envoyez la clé dans l’en-tête HTTP `X-API-Key` 
 - [X] Étape 2 : Déployez le modèle via une API et automatisez avec CI/CD.
 - [X] Étape 3 : Implémentez le stockage et l'analyse des données de production.
 - [X] Étape 4 : Analysez et optimisez les performances du modèle.
-- [ ] Étape 5 : Réalisez la documentation.
+- [X] Étape 5 : Réalisez la documentation.
 
 ## Prérequis
 
