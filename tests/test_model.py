@@ -207,6 +207,18 @@ def test_preprocessing_rejects_text_in_numeric_feature(
         preprocessor.transform(valid_aggregated_record)
 
 
+def test_preprocessing_converts_numeric_text_feature(
+    preprocessor: Preprocessing,
+    valid_aggregated_record: dict[str, object],
+) -> None:
+    """Vérifie qu'un nombre transmis en texte reste accepté."""
+    valid_aggregated_record["CNT_CHILDREN"] = "2"
+
+    features = preprocessor.transform(valid_aggregated_record)
+
+    assert features.at[0, "CNT_CHILDREN"] == 2
+
+
 def test_preprocessing_accepts_a_dataframe(
     preprocessor: Preprocessing,
     valid_aggregated_record: dict[str, object],
@@ -326,12 +338,40 @@ def test_clean_normalizes_special_values_and_drops_columns() -> None:
     assert cleaned.at[0, "KEEP"] == 1
 
 
+def test_clean_accepts_dataframe_without_date_column() -> None:
+    """Vérifie le nettoyage d'un tableau sans colonne de date."""
+    cleaned = Preprocessing._clean(pd.DataFrame({"KEEP": [1]}))
+
+    assert cleaned.at[0, "KEEP"] == 1
+
+
 def test_numeric_rejects_missing_and_invalid_column() -> None:
     with pytest.raises(ValueError, match="Colonne obligatoire manquante"):
         Preprocessing._numeric(pd.DataFrame(), "VALUE")
 
     with pytest.raises(ValueError, match="Valeur numérique invalide"):
         Preprocessing._numeric(pd.DataFrame({"VALUE": ["invalid"]}), "VALUE")
+
+    assert Preprocessing._numeric(
+        pd.DataFrame({"VALUE": ["2"]}), "VALUE"
+    ).tolist() == [2]
+
+
+def test_business_features_reject_missing_and_invalid_values() -> None:
+    """Vérifie les erreurs des colonnes utilisées par les variables métier."""
+    values = {
+        column: [1.0] for column in Preprocessing._BUSINESS_NUMERIC_COLUMNS
+    }
+    missing = pd.DataFrame(values).drop(columns=["AMT_CREDIT"])
+
+    with pytest.raises(ValueError, match="AMT_CREDIT"):
+        Preprocessing(["A"])._create_business_features(missing)
+
+    invalid = pd.DataFrame(values)
+    invalid["AMT_CREDIT"] = "invalid"
+
+    with pytest.raises(ValueError, match="AMT_CREDIT"):
+        Preprocessing(["A"])._create_business_features(invalid)
 
 
 def test_safe_divide_returns_zero_for_zero_denominator() -> None:

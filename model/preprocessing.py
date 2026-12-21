@@ -125,6 +125,32 @@ class Preprocessing:
         "Other_A": "Other",
         "Other_B": "Other",
     }
+    _BUSINESS_NUMERIC_COLUMNS = (
+        "AMT_CREDIT",
+        "CREDIT_SUM",
+        "PREV_AMT_CREDIT_SUM",
+        "BALANCE_SUM",
+        "AMT_INCOME_TOTAL",
+        "DEBT_SUM",
+        "BALANCE_MEAN",
+        "PAYMENT_DIFF_SUM",
+        "PAYMENT_SUM",
+        "INSTALMENT_SUM",
+        "LATE_PAYMENT_COUNT",
+        "POS_DPD_MONTHS",
+        "POS_DPD_DEF_MONTHS",
+        "NB_INSTALLMENTS",
+        "POS_MONTHS_COUNT",
+        "MONTHS_BALANCE_COUNT",
+        "NB_CREDITS",
+        "NB_POS_CREDITS",
+        "PREV_APPLICATION_COUNT",
+        "PREV_NAME_CONTRACT_STATUS_APPROVED",
+        "CREDIT_LIMIT_MEAN",
+        "EXT_SOURCE_1",
+        "EXT_SOURCE_2",
+        "EXT_SOURCE_3",
+    )
 
     def __init__(self, expected_columns: Sequence[str]) -> None:
         """Enregistre les colonnes attendues par le modèle."""
@@ -133,12 +159,20 @@ class Preprocessing:
             raise ValueError("Le modèle n'expose aucune variable d'entrée")
         if len(self.expected_columns) != len(set(self.expected_columns)):
             raise ValueError("Les noms des variables d'entrée du modèle ne sont pas uniques")
+        # Mémorise le schéma one-hot pour ne pas le recalculer à chaque client.
+        self._one_hot_schema = {
+            column: tuple(
+                feature
+                for feature in self.expected_columns
+                if feature.startswith(f"{column}_")
+            )
+            for column in self._ONE_HOT_COLUMNS
+        }
 
     def transform(self, data: Any) -> pd.DataFrame:
         """Exécute toutes les étapes du prétraitement."""
         features = self._validate(data)
         self._check_required_columns(features)
-        self._raise_for_missing_values(features)
         features = self._clean(features)
         self._raise_for_missing_values(features)
         features = self._create_business_features(features)
@@ -146,20 +180,23 @@ class Preprocessing:
         features = self._sanitize_columns(features)
         features = features.drop(columns=["SK_ID_CURR", "TARGET"], errors="ignore")
         features = features.reindex(columns=self.expected_columns)
-        self._raise_for_missing_values(features, ignore_target=False)
 
-        invalid_columns: list[str] = []
-        for column in features.columns:
-            original = features[column]
-            converted = pd.to_numeric(original, errors="coerce")
+        # Convertit uniquement les rares colonnes qui ne sont pas déjà numériques.
+        non_numeric_columns = features.select_dtypes(exclude="number").columns
+        if len(non_numeric_columns):
+            original = features[non_numeric_columns]
+            converted = original.apply(pd.to_numeric, errors="coerce")
             invalid = original.notna() & converted.isna()
-            if invalid.any():
-                invalid_columns.append(column)
-            features[column] = converted
+            invalid_columns = invalid.columns[invalid.any(axis=0)].tolist()
+            if invalid_columns:
+                names = ", ".join(invalid_columns)
+                raise ValueError(
+                    f"Valeurs non numériques après le prétraitement : {names}"
+                )
+            features = pd.concat(
+                [features.drop(columns=non_numeric_columns), converted], axis=1
+            ).reindex(columns=self.expected_columns)
 
-        if invalid_columns:
-            names = ", ".join(invalid_columns)
-            raise ValueError(f"Valeurs non numériques après le prétraitement : {names}")
         features = features.replace([np.inf, -np.inf], np.nan)
         self._raise_for_missing_values(features, ignore_target=False)
         return features
@@ -227,8 +264,10 @@ class Preprocessing:
         ignore_target: bool = True,
     ) -> None:
         """Refuse les valeurs manquantes et indique leur emplacement."""
-        checked = features.drop(
-            columns=["TARGET"] if ignore_target else [], errors="ignore"
+        checked = (
+            features.drop(columns=["TARGET"])
+            if ignore_target and "TARGET" in features.columns
+            else features
         )
         missing = checked.isna()
         text_columns = checked.select_dtypes(
@@ -239,10 +278,11 @@ class Preprocessing:
             missing[column] = missing[column] | normalized.isin(["", "XNA"])
 
         locations: list[str] = []
-        for index in checked.index:
+        # Parcourt uniquement les lignes qui contiennent une erreur.
+        invalid_rows = missing.index[missing.any(axis=1)]
+        for index in invalid_rows:
             columns = missing.columns[missing.loc[index]].tolist()
-            if columns:
-                locations.append(f"ligne {index} : {', '.join(columns)}")
+            locations.append(f"ligne {index} : {', '.join(columns)}")
 
         if locations:
             raise ValueError(
@@ -253,14 +293,9 @@ class Preprocessing:
     def _clean(features: pd.DataFrame) -> pd.DataFrame:
         """Normalise les valeurs spéciales et retire les colonnes inutiles."""
         cleaned = features.copy()
-        numeric_columns = cleaned.select_dtypes(include="number").columns
-        cleaned[numeric_columns] = cleaned[numeric_columns].replace(
-            [np.inf, -np.inf], np.nan
-        )
-        text_columns = cleaned.select_dtypes(
-            include=["object", "string", "category"]
-        ).columns
-        cleaned[text_columns] = cleaned[text_columns].replace("XNA", pd.NA)
+        # Remplace les valeurs spéciales sans réinsérer chaque colonne.
+        cleaned.replace([np.inf, -np.inf], np.nan, inplace=True)
+        cleaned.replace("XNA", pd.NA, inplace=True)
         date_sum_columns = [
             column
             for column in cleaned.columns
@@ -274,8 +309,13 @@ class Preprocessing:
             for column in cleaned.columns
             if "DAYS_" in column and pd.api.types.is_numeric_dtype(cleaned[column])
         ]
-        for column in date_columns:
-            cleaned.loc[cleaned[column].ge(365_243), column] = np.nan
+        if date_columns:
+            # Reconstruit les dates en un seul bloc pour éviter la fragmentation.
+            dates = cleaned[date_columns]
+            dates = dates.mask(dates.ge(365_243))
+            cleaned = pd.concat(
+                [cleaned.drop(columns=date_columns), dates], axis=1
+            ).reindex(columns=cleaned.columns)
         return cleaned
 
     @staticmethod
@@ -291,76 +331,100 @@ class Preprocessing:
     @staticmethod
     def _safe_divide(numerator: pd.Series, denominator: pd.Series) -> pd.Series:
         """Effectue une division sans division par zéro."""
-        numerator = pd.to_numeric(numerator, errors="coerce").fillna(0)
-        denominator = pd.to_numeric(denominator, errors="coerce").fillna(0)
-        result = np.zeros(len(numerator), dtype="float64")
-        mask = denominator.gt(0)
-        result[mask] = numerator[mask] / denominator[mask]
+        numerator_values = pd.to_numeric(
+            numerator, errors="coerce"
+        ).fillna(0).to_numpy(dtype="float64")
+        denominator_values = pd.to_numeric(
+            denominator, errors="coerce"
+        ).fillna(0).to_numpy(dtype="float64")
+        result = np.zeros(len(numerator_values), dtype="float64")
+        np.divide(
+            numerator_values,
+            denominator_values,
+            out=result,
+            where=denominator_values > 0,
+        )
         return pd.Series(result, index=numerator.index)
 
     def _create_business_features(self, features: pd.DataFrame) -> pd.DataFrame:
         """Crée les neuf variables métier."""
-        result = features.copy()
+        missing_columns = [
+            column
+            for column in self._BUSINESS_NUMERIC_COLUMNS
+            if column not in features.columns
+        ]
+        if missing_columns:
+            raise ValueError(f"Colonne obligatoire manquante : {missing_columns[0]}")
 
-        def number(column: str) -> pd.Series:
-            """Lit une colonne numérique obligatoire."""
-            return self._numeric(result, column)
+        # Convertit seulement les colonnes métier qui ne sont pas déjà numériques.
+        numeric = features.loc[:, self._BUSINESS_NUMERIC_COLUMNS].copy()
+        non_numeric_columns = numeric.select_dtypes(exclude="number").columns
+        if len(non_numeric_columns):
+            numeric[non_numeric_columns] = numeric[non_numeric_columns].apply(
+                pd.to_numeric, errors="coerce"
+            )
+        invalid_columns = numeric.columns[numeric.isna().any(axis=0)].tolist()
+        if invalid_columns:
+            raise ValueError(
+                f"Valeur numérique invalide dans la colonne {invalid_columns[0]}"
+            )
 
-        result["FE_TOTAL_CREDIT_EXPOSURE"] = (
-            number("AMT_CREDIT")
-            + number("CREDIT_SUM")
-            + number("PREV_AMT_CREDIT_SUM")
-            + number("BALANCE_SUM")
-        )
-        result["FE_TOTAL_CREDIT_TO_INCOME"] = self._safe_divide(
-            result["FE_TOTAL_CREDIT_EXPOSURE"], number("AMT_INCOME_TOTAL")
+        total_credit_exposure = (
+            numeric["AMT_CREDIT"]
+            + numeric["CREDIT_SUM"]
+            + numeric["PREV_AMT_CREDIT_SUM"]
+            + numeric["BALANCE_SUM"]
         )
         total_debt = (
-            number("DEBT_SUM").clip(lower=0)
-            + number("BALANCE_MEAN").clip(lower=0)
-            + number("PAYMENT_DIFF_SUM").clip(lower=0)
+            numeric["DEBT_SUM"].clip(lower=0)
+            + numeric["BALANCE_MEAN"].clip(lower=0)
+            + numeric["PAYMENT_DIFF_SUM"].clip(lower=0)
         )
-        result["FE_DEBT_PRESSURE"] = self._safe_divide(
-            total_debt, number("AMT_INCOME_TOTAL")
-        )
-        result["FE_PAYMENT_RELIABILITY"] = self._safe_divide(
-            number("PAYMENT_SUM"), number("INSTALMENT_SUM")
-        ).clip(upper=2)
         incidents = (
-            number("LATE_PAYMENT_COUNT")
-            + number("POS_DPD_MONTHS")
-            + number("POS_DPD_DEF_MONTHS")
+            numeric["LATE_PAYMENT_COUNT"]
+            + numeric["POS_DPD_MONTHS"]
+            + numeric["POS_DPD_DEF_MONTHS"]
         )
         observations = (
-            number("NB_INSTALLMENTS")
-            + number("POS_MONTHS_COUNT")
-            + number("MONTHS_BALANCE_COUNT")
+            numeric["NB_INSTALLMENTS"]
+            + numeric["POS_MONTHS_COUNT"]
+            + numeric["MONTHS_BALANCE_COUNT"]
         )
-        result["FE_GLOBAL_LATE_RATE"] = self._safe_divide(
-            incidents, observations
-        ).clip(upper=1)
-        result["FE_TOTAL_CREDIT_HISTORY"] = (
-            number("NB_CREDITS")
-            + number("NB_POS_CREDITS")
-            + number("PREV_APPLICATION_COUNT")
+        business_features = pd.DataFrame(
+            {
+                "FE_TOTAL_CREDIT_EXPOSURE": total_credit_exposure,
+                "FE_TOTAL_CREDIT_TO_INCOME": self._safe_divide(
+                    total_credit_exposure, numeric["AMT_INCOME_TOTAL"]
+                ),
+                "FE_DEBT_PRESSURE": self._safe_divide(
+                    total_debt, numeric["AMT_INCOME_TOTAL"]
+                ),
+                "FE_PAYMENT_RELIABILITY": self._safe_divide(
+                    numeric["PAYMENT_SUM"], numeric["INSTALMENT_SUM"]
+                ).clip(upper=2),
+                "FE_GLOBAL_LATE_RATE": self._safe_divide(
+                    incidents, observations
+                ).clip(upper=1),
+                "FE_TOTAL_CREDIT_HISTORY": (
+                    numeric["NB_CREDITS"]
+                    + numeric["NB_POS_CREDITS"]
+                    + numeric["PREV_APPLICATION_COUNT"]
+                ),
+                "FE_PREV_APPROVAL_RATE": self._safe_divide(
+                    numeric["PREV_NAME_CONTRACT_STATUS_APPROVED"],
+                    numeric["PREV_APPLICATION_COUNT"],
+                ).clip(upper=1),
+                "FE_CARD_UTILIZATION": self._safe_divide(
+                    numeric["BALANCE_MEAN"].clip(lower=0),
+                    numeric["CREDIT_LIMIT_MEAN"],
+                ).clip(upper=5),
+                "FE_EXT_SOURCE_MEAN": numeric[
+                    ["EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3"]
+                ].mean(axis=1),
+            },
+            index=features.index,
         )
-        result["FE_PREV_APPROVAL_RATE"] = self._safe_divide(
-            number("PREV_NAME_CONTRACT_STATUS_APPROVED"),
-            number("PREV_APPLICATION_COUNT"),
-        ).clip(upper=1)
-        result["FE_CARD_UTILIZATION"] = self._safe_divide(
-            number("BALANCE_MEAN").clip(lower=0), number("CREDIT_LIMIT_MEAN")
-        ).clip(upper=5)
-        external_scores = pd.concat(
-            [
-                number("EXT_SOURCE_1"),
-                number("EXT_SOURCE_2"),
-                number("EXT_SOURCE_3"),
-            ],
-            axis=1,
-        )
-        result["FE_EXT_SOURCE_MEAN"] = external_scores.mean(axis=1)
-        return result
+        return pd.concat([features, business_features], axis=1)
 
     @staticmethod
     def _group_organization(value: Any) -> Any:
@@ -390,21 +454,28 @@ class Preprocessing:
         encoded["NAME_EDUCATION_TYPE"] = encoded["NAME_EDUCATION_TYPE"].map(
             self._EDUCATION_ORDER
         )
-        encoded["NAME_TYPE_SUITE"] = encoded["NAME_TYPE_SUITE"].replace(
-            self._SUITE_GROUPS
-        )
-        encoded["OCCUPATION_TYPE"] = encoded["OCCUPATION_TYPE"].replace(
-            self._OCCUPATION_GROUPS
-        )
-        encoded["ORGANIZATION_TYPE"] = encoded["ORGANIZATION_TYPE"].apply(
-            self._group_organization
-        )
-        encoded["NAME_INCOME_TYPE"] = encoded["NAME_INCOME_TYPE"].replace(
-            self._INCOME_GROUPS
-        )
-        encoded["WALLSMATERIAL_MODE"] = encoded["WALLSMATERIAL_MODE"].replace(
-            self._WALL_GROUPS
-        )
+        # Regroupe les catégories avec map pour éviter les replace répétés.
+        for column, groups in (
+            ("NAME_TYPE_SUITE", self._SUITE_GROUPS),
+            ("OCCUPATION_TYPE", self._OCCUPATION_GROUPS),
+            ("NAME_INCOME_TYPE", self._INCOME_GROUPS),
+            ("WALLSMATERIAL_MODE", self._WALL_GROUPS),
+        ):
+            original = encoded[column]
+            encoded[column] = original.map(groups).fillna(original)
+
+        # Regroupe les organisations par préfixe sans parcourir les lignes en Python.
+        organization = encoded["ORGANIZATION_TYPE"]
+        for prefix, group in (
+            ("Industry:", "Industry"),
+            ("Trade:", "Trade"),
+            ("Transport:", "Transport"),
+            ("Business Entity Type", "Business Entity"),
+        ):
+            organization = organization.mask(
+                organization.str.startswith(prefix, na=False), group
+            )
+        encoded["ORGANIZATION_TYPE"] = organization
         for column in self._ONE_HOT_COLUMNS:
             encoded = self._one_hot_to_model_schema(encoded, column)
         return encoded
@@ -414,23 +485,32 @@ class Preprocessing:
     ) -> pd.DataFrame:
         """Encode une catégorie selon le schéma du modèle."""
         values = features.pop(column)
-        expected = {
-            feature
-            for feature in self.expected_columns
-            if feature.startswith(f"{column}_")
-        }
+        expected = self._one_hot_schema[column]
         fallback = f"{column}_Other"
-        for feature in expected:
-            features[feature] = 0
-        for index, value in values.items():
-            candidate = fallback if pd.isna(value) else self._sanitize_name(
-                f"{column}_{value}"
-            )
-            if candidate not in expected and fallback in expected:
-                candidate = fallback
-            if candidate in expected:
-                features.at[index, candidate] = 1
-        return features
+        expected_set = set(expected)
+
+        # Transforme les valeurs en noms de colonnes attendus par le modèle.
+        candidates = values.map(
+            lambda value: fallback
+            if pd.isna(value)
+            else self._sanitize_name(f"{column}_{value}")
+        )
+        if fallback in expected_set:
+            candidates = candidates.where(candidates.isin(expected_set), fallback)
+
+        # Crée toutes les colonnes one-hot en un seul bloc.
+        positions = candidates.map(
+            {feature: position for position, feature in enumerate(expected)}
+        )
+        matrix = np.zeros((len(values), len(expected)), dtype="int64")
+        valid = positions.notna().to_numpy()
+        if valid.any():
+            matrix[
+                np.flatnonzero(valid),
+                positions.loc[valid].astype(int).to_numpy(),
+            ] = 1
+        one_hot = pd.DataFrame(matrix, index=features.index, columns=expected)
+        return pd.concat([features, one_hot], axis=1)
 
     @staticmethod
     def _sanitize_name(value: str) -> str:

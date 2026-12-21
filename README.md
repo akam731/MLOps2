@@ -139,3 +139,9 @@ La commande génère `reports/monitoring_drift.html`, on peux le consulter avec 
 ```shell
 start reports/monitoring_drift.html
 ```
+
+## Benchmark et optimisation
+
+Le notebook [`monitoring/benchmark.ipynb`](monitoring/benchmark.ipynb) mesure le prétraitement, l'inférence, le p50, le p95, le CPU, la mémoire et le débit pour plusieurs tailles de batch. Il utilise directement `cProfile` pour identifier les fonctions les plus coûteuses.
+
+L'optimisation du prétraitement réduit le temps total d'environ 80 % pour les batchs de 5 à 50 clients, sans modifier les 364 variables, les classes ou les probabilités. Les mesures, la méthode et la justification de la configuration finale sont présentées dans [`doc/optimization_report.md`](doc/optimization_report.md).
