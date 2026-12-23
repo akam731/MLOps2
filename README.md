@@ -62,6 +62,12 @@ Les deux routes de prédiction attendent la clé dans l'en-tête HTTP `X-API-Key
 
 Le fichier `tests/test_api.http` contient des requêtes prêtes à lancer avec `tests/fixtures/unique.json`, `batch.json` et `batch_2.json` (15 lignes, dont 10 prédictions `1` et 5 prédictions `0`). Leur provenance est documentée dans `tests/fixtures/README.md`. Remplacez sa variable `apiKey` par la valeur de `INTERNAL_API_KEY`.
 
+## Schéma du pipeline
+
+Le pipeline reçoit les données depuis l'API FastAPI, les valide avec Pydantic, puis applique les étapes de prétraitement avant de transmettre les variables préparées au modèle LightGBM. La prédiction et sa probabilité sont ensuite renvoyées à l'utilisateur par l'API.
+
+![Schéma du pipeline de prétraitement et de prédiction](doc/schema_pipeline.png)
+
 ## Lancer les tests
 
 ```shell
