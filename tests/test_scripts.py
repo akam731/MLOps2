@@ -43,10 +43,12 @@ def test_load_production_preprocesses_each_output(monkeypatch: pytest.MonkeyPatc
     datas = json.loads(
         (Path(__file__).parent / "fixtures" / "unique.json").read_text(encoding="utf-8")
     )
+    normalized = datas.copy()
+    normalized["PREV_CHANNEL_TYPE_CONTACT_CENTER"] = normalized.pop("PREV_CHANNEL_TYPE_CONTACT CENTER")
     requests = [{"http_status": 200, "duration_ms": 10.0, "inference_ms": 5.0}]
     outputs = [
         {"datas": datas, "predicted_class": 0, "score": 0.1},
-        {"datas": datas, "predicted_class": 1, "score": 0.9},
+        {"datas": normalized, "predicted_class": 1, "score": 0.9},
     ]
 
     class FakeConnection:

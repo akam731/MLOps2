@@ -226,11 +226,15 @@ class Preprocessing:
         return records
 
     def _validate(self, data: Any) -> pd.DataFrame:
-        """Valide chaque client avec Pydantic."""
-        validated = [
-            AggregatedRecord.model_validate(record) for record in self._records(data)
-        ]
-        return pd.DataFrame([record.model_dump() for record in validated])
+        """Valide chaque client et harmonise les clés avant de regrouper les lignes."""
+        rows = []
+        for record in self._records(data):
+            validated = AggregatedRecord.model_validate(record).model_dump()
+            normalized = {self._sanitize_name(key): value for key, value in validated.items()}
+            if len(normalized) != len(validated):
+                raise ValueError("Les noms de colonnes d'entrée ne sont pas uniques")
+            rows.append(normalized)
+        return pd.DataFrame(rows)
 
     def _required_source_columns(self) -> set[str]:
         """Liste les colonnes nécessaires avant l'encodage."""
